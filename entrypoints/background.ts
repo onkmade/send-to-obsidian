@@ -22,7 +22,8 @@ export default defineBackground(() => {
       url: tab.url ?? '',
     };
 
+    const openingPanel = chrome.sidePanel.open({ windowId: tab.windowId });
     await chrome.storage.session.set({ capturedSelection: capture });
-    await chrome.sidePanel.open({ windowId: tab.windowId });
+    await openingPanel;
   });
 });
