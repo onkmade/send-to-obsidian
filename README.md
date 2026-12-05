@@ -21,7 +21,7 @@ A Manifest V3 Chrome extension built with WXT, TypeScript, and React. Select tex
 - **Step 1, capture:** run `npm run dev`, load the unpacked extension, and verify that the context menu appears only for selected text and that the side panel receives the selection and source page.
 - **Step 2, formatting:** run `npm test`; use each format button and verify the Markdown preview changes immediately. Heading levels and callout types have their own selectors.
 - **Step 3, sending:** configure the plugin and API key, send a clip, then verify it is appended to the chosen note. A rejected key and a stopped plugin should show separate actionable errors.
-- **Step 4, destinations:** set Inbox and daily paths in Options, then try Daily note, Inbox note, and a custom vault-relative path. The most recent destination and format are remembered.
+- **Step 4, destinations:** set Inbox and daily paths in Options, then try Daily note, Inbox note, and Browse vault. Open folders and select a Markdown note; the most recent destination and format are remembered.
 - **Step 5, source line:** confirm **Include source line** is on by default, then toggle it off and verify the sent clip omits the page title, URL, and date.
 
 Run the full focused checks with `npm test`, `npm run typecheck`, and `npm run build`.

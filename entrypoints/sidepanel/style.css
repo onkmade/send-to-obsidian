@@ -99,6 +99,74 @@ button[aria-pressed='true'] {
   margin-top: 8px;
 }
 
+.selected-note {
+  margin: 0;
+  color: #686863;
+  overflow-wrap: anywhere;
+}
+
+.browse-button,
+.quiet-button {
+  justify-self: start;
+}
+
+.vault-browser {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #c9c9c4;
+  border-radius: 4px;
+}
+
+.vault-browser-header,
+.vault-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vault-browser-header {
+  justify-content: space-between;
+}
+
+.vault-browser-header h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.vault-breadcrumbs button,
+.quiet-button {
+  min-height: 28px;
+  padding: 3px 6px;
+}
+
+.vault-entries {
+  display: grid;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.vault-entry {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+.vault-entry:hover {
+  background: #e6e7e1;
+}
+
+.picker-message {
+  margin: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
 .source-toggle {
   display: flex;
   align-items: center;
@@ -173,6 +241,18 @@ button[aria-pressed='true'] {
   .preview {
     background: #2a2b28;
     border-color: #555650;
+  }
+
+  .selected-note {
+    color: #b2b2aa;
+  }
+
+  .vault-browser {
+    border-color: #555650;
+  }
+
+  .vault-entry:hover {
+    background: #343631;
   }
 
   .source {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatMarkdown, type CalloutType, type ClipFormat, type HeadingLevel } from '../../utils/formatter';
 import { appendToNote, ObsidianRequestError } from '../../utils/obsidian';
 import { extensionSettings, lastUsedChoices, type DestinationKind, type ExtensionSettings, type LastUsedChoices } from '../../utils/storage';
+import VaultFilePicker from './components/VaultFilePicker';
 
 interface CapturedSelection {
   text: string;
@@ -19,6 +20,13 @@ export default function App() {
   });
   const [headingLevel, setHeadingLevel] = useState<HeadingLevel>(2);
   const [calloutType, setCalloutType] = useState<CalloutType>('note');
+  const [settings, setSettings] = useState<ExtensionSettings>({
+    apiKey: '',
+    baseUrl: 'http://127.0.0.1:27123',
+    inboxNotePath: 'Inbox.md',
+    dailyNotePattern: 'Daily/YYYY-MM-DD.md',
+  });
+  const [isVaultPickerOpen, setIsVaultPickerOpen] = useState(false);
   const [includeSource, setIncludeSource] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [sendState, setSendState] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
@@ -46,6 +54,10 @@ export default function App() {
 
   useEffect(() => {
     void lastUsedChoices.getValue().then(setChoices);
+  }, []);
+
+  useEffect(() => {
+    void extensionSettings.getValue().then(setSettings);
   }, []);
 
   function updateChoices(patch: Partial<LastUsedChoices>) {
@@ -171,19 +183,33 @@ export default function App() {
           >
             <option value="daily">Daily note</option>
             <option value="inbox">Inbox note</option>
-            <option value="custom">Custom file</option>
+            <option value="custom">Browse vault</option>
           </select>
         </label>
         {choices.destination === 'custom' && (
-          <label className="destination-control">
-            Vault-relative path
-            <input
-              type="text"
-              value={choices.customPath}
-              onChange={(event) => updateChoices({ customPath: event.target.value })}
-              placeholder="Projects/Research.md"
+          <div className="destination-control">
+            <p className="selected-note">{choices.customPath || 'No note selected'}</p>
+            <button
+              className="browse-button"
+              type="button"
+              onClick={() => {
+                updateChoices({ destination: 'custom' });
+                setIsVaultPickerOpen(true);
+              }}
+            >
+              Browse vault
+            </button>
+            <VaultFilePicker
+              isOpen={isVaultPickerOpen}
+              baseUrl={settings.baseUrl}
+              apiKey={settings.apiKey}
+              onSelect={(path) => {
+                updateChoices({ customPath: path });
+                setIsVaultPickerOpen(false);
+              }}
+              onClose={() => setIsVaultPickerOpen(false)}
             />
-          </label>
+          </div>
         )}
       </section>
       <label className="source-toggle">
