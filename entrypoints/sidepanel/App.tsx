@@ -28,6 +28,11 @@ export default function App() {
   const [vaultHandle, setVaultHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [hasWriteAccess, setHasWriteAccess] = useState(false);
   const [isVaultPickerOpen, setIsVaultPickerOpen] = useState(false);
+  const [vaultBrowsePath, setVaultBrowsePath] = useState('');
+  const [pickerCreateRequest, setPickerCreateRequest] = useState<{
+    kind: 'note' | 'folder';
+    id: number;
+  } | null>(null);
   const [vaultError, setVaultError] = useState('');
   const [includeSource, setIncludeSource] = useState(true);
   const [isSending, setIsSending] = useState(false);
@@ -115,6 +120,7 @@ export default function App() {
       const permitted = await hasVaultWritePermission(handle);
       setVaultHandle(handle);
       setHasWriteAccess(permitted);
+      setVaultBrowsePath('');
       setDestinationPath('');
       rememberChoices(format, '');
       setIsVaultPickerOpen(permitted);
@@ -141,7 +147,14 @@ export default function App() {
   function handleSelectNote(path: string) {
     setDestinationPath(path);
     rememberChoices(format, path);
-    setIsVaultPickerOpen(false);
+    setSendState(null);
+  }
+
+  function openVaultPicker(createKind: 'note' | 'folder' | null = null) {
+    setPickerCreateRequest((request) => createKind
+      ? { kind: createKind, id: (request?.id ?? 0) + 1 }
+      : null);
+    setIsVaultPickerOpen(true);
   }
 
   async function handleSend() {
@@ -233,14 +246,20 @@ export default function App() {
           )}
           {vaultHandle && (
             <>
-              <button
-                className="browse-button"
-                type="button"
-                onClick={() => hasWriteAccess ? setIsVaultPickerOpen(true) : void handleReconnectVault()}
-              >
-                {hasWriteAccess ? 'Browse vault' : 'Reconnect vault'}
-              </button>
-              <button type="button" onClick={() => void handleChooseVault()}>Change vault</button>
+              {hasWriteAccess ? (
+                <>
+                  <button className="browse-button" type="button" onClick={() => openVaultPicker()}>
+                    Browse vault
+                  </button>
+                  <button type="button" onClick={() => openVaultPicker('note')}>New note</button>
+                  <button type="button" onClick={() => openVaultPicker('folder')}>New folder</button>
+                  <button type="button" onClick={() => void handleChooseVault()}>Change vault</button>
+                </>
+              ) : (
+                <button className="browse-button" type="button" onClick={() => void handleReconnectVault()}>
+                  Reconnect vault
+                </button>
+              )}
             </>
           )}
         </div>
@@ -251,6 +270,10 @@ export default function App() {
         <VaultFilePicker
           isOpen={isVaultPickerOpen}
           vaultHandle={vaultHandle}
+          directory={vaultBrowsePath}
+          createRequest={pickerCreateRequest}
+          onDirectoryChange={setVaultBrowsePath}
+          selectedPath={destinationPath}
           onSelect={handleSelectNote}
           onClose={() => setIsVaultPickerOpen(false)}
         />

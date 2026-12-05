@@ -12,6 +12,10 @@ type CreateEntryKind = 'note' | 'folder';
 interface VaultFilePickerProps {
   isOpen: boolean;
   vaultHandle: FileSystemDirectoryHandle | null;
+  directory: string;
+  createRequest: { kind: CreateEntryKind; id: number } | null;
+  onDirectoryChange: (path: string) => void;
+  selectedPath: string;
   onSelect: (path: string) => void;
   onClose: () => void;
 }
@@ -19,10 +23,13 @@ interface VaultFilePickerProps {
 export default function VaultFilePicker({
   isOpen,
   vaultHandle,
+  directory,
+  createRequest,
+  onDirectoryChange,
+  selectedPath,
   onSelect,
   onClose,
 }: VaultFilePickerProps) {
-  const [directory, setDirectory] = useState('');
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -32,8 +39,10 @@ export default function VaultFilePicker({
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
-    if (isOpen) setDirectory('');
-  }, [isOpen, vaultHandle]);
+    if (!isOpen) return;
+    setCreateKind(createRequest?.kind ?? null);
+    if (createRequest) setNewName('');
+  }, [isOpen, createRequest]);
 
   useEffect(() => {
     if (!isOpen || !vaultHandle) return;
@@ -63,7 +72,7 @@ export default function VaultFilePicker({
   const breadcrumbs = directory.split('/').filter(Boolean);
 
   function navigateToBreadcrumb(index: number) {
-    setDirectory(index < 0 ? '' : `${breadcrumbs.slice(0, index + 1).join('/')}/`);
+    onDirectoryChange(index < 0 ? '' : `${breadcrumbs.slice(0, index + 1).join('/')}/`);
   }
 
   function startCreate(kind: CreateEntryKind) {
@@ -85,7 +94,7 @@ export default function VaultFilePicker({
         onSelect(path);
       } else {
         const path = await createVaultFolder(vaultHandle, directory, newName);
-        setDirectory(`${path}/`);
+        onDirectoryChange(`${path}/`);
         setRefreshVersion((version) => version + 1);
         setCreateKind(null);
       }
@@ -161,7 +170,8 @@ export default function VaultFilePicker({
                 type="button"
                 disabled={!isDirectory && !isMarkdownNote}
                 title={!isDirectory && !isMarkdownNote ? 'Only Markdown notes can receive clips.' : undefined}
-                onClick={() => isDirectory ? setDirectory(`${path}/`) : onSelect(path)}
+                aria-pressed={!isDirectory && selectedPath === path}
+                onClick={() => isDirectory ? onDirectoryChange(`${path}/`) : onSelect(path)}
               >
                 <span aria-hidden="true">{isDirectory ? '▸' : isMarkdownNote ? '▤' : '·'}</span>
                 {entry.name}
