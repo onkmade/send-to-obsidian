@@ -125,7 +125,8 @@ button[aria-pressed='true'] {
 }
 
 .vault-browser-header,
-.vault-breadcrumbs {
+.vault-breadcrumbs,
+.vault-create-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -147,6 +148,28 @@ button[aria-pressed='true'] {
   padding: 3px 6px;
 }
 
+.vault-create-form {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  background: #eeeee9;
+  border-radius: 4px;
+}
+
+.vault-create-form label {
+  font-weight: 600;
+}
+
+.vault-create-form input {
+  width: 100%;
+}
+
+.picker-hint {
+  margin: 0;
+  color: #686863;
+  font-size: 12px;
+}
+
 .vault-entries {
   display: grid;
   max-height: 220px;
@@ -165,6 +188,17 @@ button[aria-pressed='true'] {
 
 .vault-entry:hover {
   background: #e6e7e1;
+}
+
+.vault-entry:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.entry-hint {
+  margin-left: auto;
+  color: #686863;
+  font-size: 11px;
 }
 
 .picker-message {
@@ -259,6 +293,15 @@ button[aria-pressed='true'] {
 
   .vault-browser {
     border-color: #555650;
+  }
+
+  .vault-create-form {
+    background: #2a2b28;
+  }
+
+  .picker-hint,
+  .entry-hint {
+    color: #b2b2aa;
   }
 
   .vault-entry:hover {

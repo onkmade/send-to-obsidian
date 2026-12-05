@@ -13,8 +13,9 @@ A Manifest V3 Chrome extension built with WXT, TypeScript, and React. Select tex
 
 1. In the side panel, choose **Choose vault** and select the root folder of your Obsidian vault.
 2. Grant Chrome read/write access to that folder when prompted. Access is limited to the folder you choose; no Obsidian community plugin, API key, localhost server, or host permission is required.
-3. Browse folders and choose an existing Markdown note. **Send** appends the clip to the end of that note. If browser permission expires, choose **Reconnect vault** and grant access again.
-4. The selected folder handle is stored locally in the extension. The last selected note path and format are remembered with Chrome sync storage.
+3. Browse folders to see their files and subfolders. Select an existing Markdown note to append to it, or use **New note** / **New folder** in the current folder. New notes get a `.md` extension; creating a note selects it for the clip. Other files are shown but cannot be selected as note destinations.
+4. **Send** appends the clip to the end of the selected note without replacing its existing content. If browser permission expires, choose **Reconnect vault** and grant access again.
+5. The selected folder handle is stored locally in the extension. The last selected note path and format are remembered with Chrome sync storage.
 
 ## Workflow checks
 

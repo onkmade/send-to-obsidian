@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { appendMarkdownToFile, listVaultEntries } from './vault';
+import {
+  appendMarkdownToFile,
+  createMarkdownNote,
+  createVaultFolder,
+  listVaultEntries,
+} from './vault';
 
 describe('listVaultEntries', () => {
-  it('lists directories and Markdown files while excluding other files', async () => {
+  it('lists directories and every file, with directories first', async () => {
     const markdown = { kind: 'file', name: 'note.md' } as FileSystemFileHandle;
     const image = { kind: 'file', name: 'image.png' } as FileSystemFileHandle;
     const folder = { kind: 'directory', name: 'Projects' } as FileSystemDirectoryHandle;
@@ -16,8 +21,41 @@ describe('listVaultEntries', () => {
 
     await expect(listVaultEntries(root, '')).resolves.toEqual([
       { name: 'Projects', kind: 'directory' },
+      { name: 'image.png', kind: 'file' },
       { name: 'note.md', kind: 'file' },
     ]);
+  });
+});
+
+describe('vault item creation', () => {
+  it('creates a Markdown note without replacing an existing note', async () => {
+    const getFileHandle = vi.fn().mockResolvedValue({});
+    const root = {
+      queryPermission: vi.fn().mockResolvedValue('granted'),
+      getFileHandle,
+    } as unknown as FileSystemDirectoryHandle;
+
+    await expect(createMarkdownNote(root, '', 'Reading notes')).resolves.toBe('Reading notes.md');
+    expect(getFileHandle).toHaveBeenCalledWith('Reading notes.md', { create: true });
+  });
+
+  it('creates folders in the currently browsed directory', async () => {
+    const nestedFolder = { getDirectoryHandle: vi.fn().mockResolvedValue({}) };
+    const root = {
+      queryPermission: vi.fn().mockResolvedValue('granted'),
+      getDirectoryHandle: vi.fn().mockResolvedValue(nestedFolder),
+    } as unknown as FileSystemDirectoryHandle;
+
+    await expect(createVaultFolder(root, 'Projects/', 'Research')).resolves.toBe('Projects/Research');
+    expect(nestedFolder.getDirectoryHandle).toHaveBeenCalledWith('Research', { create: true });
+  });
+
+  it('rejects names that try to escape the selected folder', async () => {
+    const root = {
+      queryPermission: vi.fn().mockResolvedValue('granted'),
+    } as unknown as FileSystemDirectoryHandle;
+
+    await expect(createMarkdownNote(root, '', '../outside')).rejects.toThrow('without slashes');
   });
 });
 

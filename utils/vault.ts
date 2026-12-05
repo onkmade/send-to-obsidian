@@ -96,16 +96,51 @@ export async function listVaultEntries(
   const directory = await getDirectoryAtPath(root, path);
   const entries: VaultEntry[] = [];
   for await (const [name, handle] of directory.entries()) {
-    if (handle.kind === 'directory') {
-      entries.push({ name, kind: 'directory' });
-    } else if (name.toLowerCase().endsWith('.md')) {
-      entries.push({ name, kind: 'file' });
-    }
+    entries.push({ name, kind: handle.kind });
   }
   return entries.sort((left, right) => {
     if (left.kind !== right.kind) return left.kind === 'directory' ? -1 : 1;
     return left.name.localeCompare(right.name);
   });
+}
+
+function safeEntryName(name: string): string {
+  const normalized = name.trim();
+  if (!normalized || normalized === '.' || normalized === '..' || /[\\/]/.test(normalized)) {
+    throw new VaultAccessError('Use a name without slashes or path segments.');
+  }
+  return normalized;
+}
+
+async function ensureVaultWritePermission(root: FileSystemDirectoryHandle): Promise<void> {
+  if (!(await hasVaultWritePermission(root))) {
+    throw new VaultAccessError('Vault write access expired. Reconnect your vault, then try again.');
+  }
+}
+
+export async function createMarkdownNote(
+  root: FileSystemDirectoryHandle,
+  directoryPath: string,
+  requestedName: string,
+): Promise<string> {
+  await ensureVaultWritePermission(root);
+  const name = safeEntryName(requestedName);
+  const filename = name.toLowerCase().endsWith('.md') ? name : `${name}.md`;
+  const directory = await getDirectoryAtPath(root, directoryPath);
+  await directory.getFileHandle(filename, { create: true });
+  return [...pathSegments(directoryPath, true), filename].join('/');
+}
+
+export async function createVaultFolder(
+  root: FileSystemDirectoryHandle,
+  directoryPath: string,
+  requestedName: string,
+): Promise<string> {
+  await ensureVaultWritePermission(root);
+  const name = safeEntryName(requestedName);
+  const directory = await getDirectoryAtPath(root, directoryPath);
+  await directory.getDirectoryHandle(name, { create: true });
+  return [...pathSegments(directoryPath, true), name].join('/');
 }
 
 export async function appendMarkdownToFile(
@@ -129,9 +164,7 @@ export async function appendToVaultNote(
   path: string,
   markdown: string,
 ): Promise<void> {
-  if (!(await hasVaultWritePermission(root))) {
-    throw new VaultAccessError('Vault write access expired. Choose or reconnect your vault, then try again.');
-  }
+  await ensureVaultWritePermission(root);
 
   const segments = pathSegments(path, false);
   const filename = segments.pop();

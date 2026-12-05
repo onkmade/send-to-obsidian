@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react';
-import { listVaultEntries, VaultAccessError, type VaultEntry } from '../../../utils/vault';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  createMarkdownNote,
+  createVaultFolder,
+  listVaultEntries,
+  VaultAccessError,
+  type VaultEntry,
+} from '../../../utils/vault';
+
+type CreateEntryKind = 'note' | 'folder';
 
 interface VaultFilePickerProps {
   isOpen: boolean;
@@ -18,6 +26,10 @@ export default function VaultFilePicker({
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [createKind, setCreateKind] = useState<CreateEntryKind | null>(null);
+  const [newName, setNewName] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (isOpen) setDirectory('');
@@ -44,7 +56,7 @@ export default function VaultFilePicker({
     return () => {
       active = false;
     };
-  }, [isOpen, directory, vaultHandle]);
+  }, [isOpen, directory, vaultHandle, refreshVersion]);
 
   if (!isOpen || !vaultHandle) return null;
 
@@ -52,6 +64,40 @@ export default function VaultFilePicker({
 
   function navigateToBreadcrumb(index: number) {
     setDirectory(index < 0 ? '' : `${breadcrumbs.slice(0, index + 1).join('/')}/`);
+  }
+
+  function startCreate(kind: CreateEntryKind) {
+    setCreateKind(kind);
+    setNewName('');
+    setError('');
+  }
+
+  async function handleCreateEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!vaultHandle || !createKind) return;
+
+    setIsCreating(true);
+    setError('');
+    try {
+      if (createKind === 'note') {
+        const path = await createMarkdownNote(vaultHandle, directory, newName);
+        setCreateKind(null);
+        onSelect(path);
+      } else {
+        const path = await createVaultFolder(vaultHandle, directory, newName);
+        setDirectory(`${path}/`);
+        setRefreshVersion((version) => version + 1);
+        setCreateKind(null);
+      }
+    } catch (cause) {
+      setError(cause instanceof VaultAccessError
+        ? cause.message
+        : cause instanceof Error
+          ? cause.message
+          : 'Could not create that item.');
+    } finally {
+      setIsCreating(false);
+    }
   }
 
   return (
@@ -69,6 +115,32 @@ export default function VaultFilePicker({
           </span>
         ))}
       </nav>
+      <div className="vault-create-actions">
+        <button type="button" onClick={() => startCreate('note')}>New note</button>
+        <button type="button" onClick={() => startCreate('folder')}>New folder</button>
+      </div>
+      {createKind && (
+        <form className="vault-create-form" onSubmit={(event) => void handleCreateEntry(event)}>
+          <label htmlFor="new-vault-entry">
+            {createKind === 'note' ? 'Note name' : 'Folder name'}
+          </label>
+          <input
+            id="new-vault-entry"
+            autoFocus
+            required
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder={createKind === 'note' ? 'Meeting notes' : 'Research'}
+          />
+          {createKind === 'note' && <p className="picker-hint">.md is added automatically when omitted.</p>}
+          <div className="vault-create-actions">
+            <button type="submit" disabled={isCreating}>
+              {isCreating ? 'Creating…' : `Create ${createKind}`}
+            </button>
+            <button type="button" onClick={() => setCreateKind(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
       {isLoading && <p className="picker-message" role="status">Loading folder…</p>}
       {error && <p className="picker-message status error" role="alert">{error}</p>}
       {!isLoading && !error && (
@@ -81,20 +153,24 @@ export default function VaultFilePicker({
           {entries.map((entry) => {
             const path = `${directory}${entry.name}`;
             const isDirectory = entry.kind === 'directory';
+            const isMarkdownNote = entry.name.toLowerCase().endsWith('.md');
             return (
               <button
                 className="vault-entry"
                 key={path}
                 type="button"
+                disabled={!isDirectory && !isMarkdownNote}
+                title={!isDirectory && !isMarkdownNote ? 'Only Markdown notes can receive clips.' : undefined}
                 onClick={() => isDirectory ? setDirectory(`${path}/`) : onSelect(path)}
               >
-                <span aria-hidden="true">{isDirectory ? '▸' : '▤'}</span>
+                <span aria-hidden="true">{isDirectory ? '▸' : isMarkdownNote ? '▤' : '·'}</span>
                 {entry.name}
+                {!isDirectory && !isMarkdownNote && <span className="entry-hint">Not a note</span>}
               </button>
             );
           })}
           {entries.length === 0 && (
-            <p className="picker-message">No folders or Markdown notes here.</p>
+            <p className="picker-message">This folder is empty. Create a note or folder above.</p>
           )}
         </div>
       )}
