@@ -1,28 +1,108 @@
 # Send to Obsidian
 
-A Manifest V3 Chrome extension built with WXT, TypeScript, and React. Select text on a webpage, open **Send to Obsidian** from the context menu, format the clip, browse your Obsidian vault, and append it directly to a Markdown note.
+A Manifest V3 Chrome extension for capturing selected webpage text and appending it directly to an Obsidian Markdown note.
 
-## Develop and load
+Built with WXT, TypeScript, and React.
 
-1. Install dependencies with `npm install`.
-2. Start WXT in development mode with `npm run dev`.
-3. Open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the generated `.output/chrome-mv3-dev` folder. For a production build, run `npm run build` and load `.output/chrome-mv3` instead.
-4. Select text on a webpage, right-click, and choose **Send to Obsidian**. The side panel opens with the selection, format controls, preview, and vault browser.
+## Features
 
-## Choose a vault
+- Adds **Send to Obsidian** to the context menu only when text is selected.
+- Opens a side panel with the captured page, editable text, format controls, live Markdown preview, and vault destination.
+- Supports Highlight, Heading, Task, Note, Quote, Callout, Bullet List, and Code Block Markdown formats.
+- Browses the selected vault folder directly from Chrome.
+- Creates Markdown notes and folders inside the selected vault.
+- Appends clips to the end of an existing note without replacing existing content.
+- Remembers the selected format and destination note.
+- Optionally adds the page title, URL, and capture date to each clip.
+- Uses light or dark styling according to the browser preference.
+- Does not require the Obsidian Local REST API, an API key, localhost, or a community plugin.
 
-1. In the side panel, choose **Choose vault** and select the root folder of your Obsidian vault.
-2. Grant Chrome read/write access to that folder when prompted. Access is limited to the folder you choose; no Obsidian community plugin, API key, localhost server, or host permission is required.
-3. Browse folders to see their files and subfolders. Select an existing Markdown note to append to it, or use **New note** / **New folder** in the current folder. New notes get a `.md` extension; creating a note selects it for the clip. Other files are shown but cannot be selected as note destinations.
-4. **Send** appends the clip to the end of the selected note without replacing its existing content. If browser permission expires, choose **Reconnect vault** and grant access again.
-5. The selected folder handle is stored locally in the extension. The last selected note path and format are remembered with Chrome sync storage.
+## How It Works
 
-## Workflow checks
+1. Select text on a webpage.
+2. Right-click and choose **Send to Obsidian**.
+3. Edit the text and choose a Markdown format.
+4. Choose **Choose vault** and select the root folder of the Obsidian vault.
+5. Grant Chrome read/write access when prompted.
+6. Use **Browse vault** to navigate folders and select a `.md` note.
+7. Use **New note** or **New folder** to create a destination in the current folder.
+8. Enable or disable **Include source**.
+9. Click **Send clip**.
 
-- **Step 1, capture:** run `npm run dev`, load the unpacked extension, and verify that the context menu appears only for selected text and that the side panel receives the selection and source page.
-- **Step 2, formatting:** run `npm test`; use each format button and verify the Markdown preview changes immediately. Heading levels and callout types have their own selectors.
-- **Step 3, sending:** choose the vault folder, select an existing Markdown note, send a clip, then verify its content was appended at the end.
-- **Step 4, destinations:** use Browse vault to open folders and select different Markdown notes. The last selected note and format are remembered.
-- **Step 5, source line:** confirm **Include source line** is on by default, then toggle it off and verify the sent clip omits the page title, URL, and date.
+The existing note content is preserved. The formatted clip is written immediately after the note's current content.
 
-Run the full focused checks with `npm test`, `npm run typecheck`, and `npm run build`.
+## Load the Extension
+
+### Development build
+
+```bash
+npm install
+npm run dev
+```
+
+WXT creates `.output/chrome-mv3-dev`. Then:
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Choose **Load unpacked**.
+4. Select `.output/chrome-mv3-dev`.
+5. Keep the WXT development server running while testing this build.
+
+### Production build
+
+```bash
+npm run build
+```
+
+In Chrome, choose **Load unpacked** and select `.output/chrome-mv3`. Reload the unpacked extension after rebuilding it.
+
+## Vault Access
+
+The extension uses the Chrome File System Access API and can access only the folder explicitly chosen by the user.
+
+Chrome may expire read/write permission after a browser session changes or the permission is revoked. Use **Reconnect vault** to restore access.
+
+The directory handle is stored locally in IndexedDB. The selected format and destination path are stored with WXT sync storage.
+
+## Development
+
+```bash
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run build
+```
+
+- `npm run dev` starts WXT and rebuilds the development extension.
+- `npm test` runs formatter and vault utility unit tests.
+- `npm run typecheck` runs strict TypeScript checking.
+- `npm run build` creates the production Chrome MV3 bundle.
+
+## Project Structure
+
+```text
+entrypoints/
+  background.ts
+  sidepanel/
+    index.html
+    main.tsx
+    App.tsx
+    components/
+utils/
+  formatter.ts
+  formatter.test.ts
+  storage.ts
+  vault.ts
+  vault.test.ts
+wxt.config.ts
+package.json
+README.md
+```
+
+## Browser Notes
+
+- Chrome and Chromium-based browsers can use the File System Access API.
+- Firefox and Safari may not provide the required directory-picker APIs.
+- Vault access requires an explicit user gesture and remains subject to browser permission rules.
+- The extension does not upload vault contents or send them through a server.
