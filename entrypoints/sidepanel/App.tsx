@@ -1,4 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  BookOpenText,
+  Check,
+  ChevronDown,
+  FileText,
+  FolderPlus,
+  FolderOpen,
+  Globe2,
+  MapPin,
+  Plus,
+  RotateCcw,
+  Send,
+} from 'lucide-react';
 import { formatMarkdown, type CalloutType, type ClipFormat, type HeadingLevel } from '../../utils/formatter';
 import {
   appendToVaultNote,
@@ -16,6 +29,22 @@ interface CapturedSelection {
   text: string;
   title: string;
   url: string;
+}
+
+interface DetailRowProps {
+  icon: ReactNode;
+  label: string;
+  value: string;
+}
+
+function DetailRow({ icon, label, value }: DetailRowProps) {
+  return (
+    <div className="detail-row">
+      <span className="detail-icon" aria-hidden="true">{icon}</span>
+      <span className="detail-label">{label}</span>
+      <span className="detail-value" title={value}>{value}</span>
+    </div>
+  );
 }
 
 export default function App() {
@@ -189,112 +218,190 @@ export default function App() {
     }
   }
 
+  function handleCancel() {
+    setText(capture?.text ?? '');
+    updateFormat('note');
+    setSendState(null);
+  }
+
   return (
-    <main>
-      <h1>Send to Obsidian</h1>
-      <label htmlFor="selection">Selected text</label>
-      <textarea id="selection" value={text} onChange={(event) => setText(event.target.value)} />
-      <section aria-labelledby="format-heading">
-        <h2 id="format-heading">Format</h2>
-        <div className="format-buttons">
-          {formats.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={format === item.id}
-              onClick={() => updateFormat(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {format === 'heading' && (
-          <label className="inline-control">
-            Heading level
-            <select
-              value={headingLevel}
-              onChange={(event) => setHeadingLevel(Number(event.target.value) as HeadingLevel)}
-            >
-              {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>H{level}</option>)}
-            </select>
-          </label>
-        )}
-        {format === 'callout' && (
-          <label className="inline-control">
-            Callout type
-            <select
-              value={calloutType}
-              onChange={(event) => setCalloutType(event.target.value as CalloutType)}
-            >
-              {(['note', 'tip', 'warning', 'info'] as const).map((type) => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </label>
-        )}
-      </section>
-      <section aria-labelledby="destination-heading">
-        <h2 id="destination-heading">Destination</h2>
-        <p className="vault-name">
-          {vaultHandle ? `Vault: ${vaultHandle.name}` : 'Choose your Obsidian vault folder to get started.'}
-        </p>
-        <div className="vault-actions">
-          {!vaultHandle && (
-            <button className="browse-button" type="button" onClick={() => void handleChooseVault()}>
-              Choose vault
-            </button>
+    <main className="panel-shell">
+      <div className="panel-scroll">
+        <header className="profile-header">
+          <div className="profile-identity">
+            <div className="profile-avatar"><BookOpenText size={20} strokeWidth={1.8} /></div>
+            <div className="profile-copy">
+              <span className="eyebrow">SEND TO OBSIDIAN</span>
+              <h1>{capture?.title || 'New clip'}</h1>
+              <p>{capture?.url || 'Select text on a webpage to capture it.'}</p>
+            </div>
+          </div>
+          <span className="stage-pill"><span /> Ready</span>
+        </header>
+
+        <section className="detail-list" aria-label="Clip details">
+          <DetailRow icon={<FileText size={15} />} label="Page" value={capture?.title || 'No page captured'} />
+          <DetailRow icon={<Globe2 size={15} />} label="Source" value={capture?.url || 'Unavailable'} />
+          <DetailRow icon={<FolderOpen size={15} />} label="Vault" value={vaultHandle?.name || 'Not selected'} />
+          <DetailRow icon={<MapPin size={15} />} label="Destination" value={destinationPath || 'Choose a note'} />
+        </section>
+
+        <section className="panel-section text-section" aria-labelledby="selection-heading">
+          <div className="section-heading">
+            <div>
+              <h2 id="selection-heading">Selected text</h2>
+              <p>Edit the clip before sending</p>
+            </div>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
+          <textarea
+            id="selection"
+            aria-label="Selected text"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </section>
+
+        <section className="panel-section" aria-labelledby="format-heading">
+          <div className="section-heading">
+            <div>
+              <h2 id="format-heading">Format</h2>
+              <p>Markdown style</p>
+            </div>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
+          <div className="format-buttons">
+            {formats.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={format === item.id}
+                onClick={() => updateFormat(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {format === 'heading' && (
+            <label className="inline-control">
+              Heading level
+              <select
+                value={headingLevel}
+                onChange={(event) => setHeadingLevel(Number(event.target.value) as HeadingLevel)}
+              >
+                {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>H{level}</option>)}
+              </select>
+            </label>
           )}
-          {vaultHandle && (
-            <>
-              {hasWriteAccess ? (
-                <>
-                  <button className="browse-button" type="button" onClick={() => openVaultPicker()}>
-                    Browse vault
-                  </button>
-                  <button type="button" onClick={() => openVaultPicker('note')}>New note</button>
-                  <button type="button" onClick={() => openVaultPicker('folder')}>New folder</button>
-                  <button type="button" onClick={() => void handleChooseVault()}>Change vault</button>
-                </>
-              ) : (
-                <button className="browse-button" type="button" onClick={() => void handleReconnectVault()}>
-                  Reconnect vault
+          {format === 'callout' && (
+            <label className="inline-control">
+              Callout type
+              <select
+                value={calloutType}
+                onChange={(event) => setCalloutType(event.target.value as CalloutType)}
+              >
+                {(['note', 'tip', 'warning', 'info'] as const).map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </section>
+
+        <section className="panel-section destination-section" aria-labelledby="destination-heading">
+          <div className="section-heading">
+            <div>
+              <h2 id="destination-heading">Vault destination</h2>
+              <p>{vaultHandle ? vaultHandle.name : 'Choose a folder to grant access'}</p>
+            </div>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
+          <div className={`note-card${destinationPath ? ' selected' : ''}`}>
+            <span className="note-card-icon"><FileText size={18} /></span>
+            <span className="note-card-copy">
+              <strong>{destinationPath.split('/').pop() || 'No note selected'}</strong>
+              <small>{destinationPath || 'Browse the vault to choose a destination'}</small>
+            </span>
+            {destinationPath && <Check className="note-card-check" size={17} />}
+          </div>
+          <div className="destination-actions">
+            {!vaultHandle ? (
+              <button className="primary-outline" type="button" onClick={() => void handleChooseVault()}>
+                <FolderOpen size={15} /> Choose vault
+              </button>
+            ) : hasWriteAccess ? (
+              <>
+                <button className="primary-outline" type="button" onClick={() => openVaultPicker()}>
+                  <FolderOpen size={15} /> Browse vault
                 </button>
-              )}
-            </>
-          )}
+                <button className="add-action" type="button" onClick={() => openVaultPicker('note')}>
+                  <Plus size={15} /> New note
+                </button>
+                <button className="add-action" type="button" onClick={() => openVaultPicker('folder')}>
+                  <FolderPlus size={15} /> New folder
+                </button>
+              </>
+            ) : (
+              <button className="primary-outline" type="button" onClick={() => void handleReconnectVault()}>
+                <FolderOpen size={15} /> Reconnect vault
+              </button>
+            )}
+            {vaultHandle && (
+              <button className="change-vault" type="button" onClick={() => void handleChooseVault()}>
+                Change vault
+              </button>
+            )}
+          </div>
+          {vaultError && <p className="status error" role="alert">{vaultError}</p>}
+          <VaultFilePicker
+            isOpen={isVaultPickerOpen}
+            vaultHandle={vaultHandle}
+            directory={vaultBrowsePath}
+            createRequest={pickerCreateRequest}
+            onDirectoryChange={setVaultBrowsePath}
+            selectedPath={destinationPath}
+            onSelect={handleSelectNote}
+            onClose={() => setIsVaultPickerOpen(false)}
+          />
+        </section>
+
+        <section className="panel-section options-section" aria-label="Clip options">
+          <label className="source-toggle">
+            <input
+              type="checkbox"
+              checked={includeSource}
+              onChange={(event) => setIncludeSource(event.target.checked)}
+            />
+            <span className="source-toggle-copy">
+              <strong>Include source</strong>
+              <small>Page link and capture date</small>
+            </span>
+          </label>
+        </section>
+
+        <details className="panel-section preview-section" open>
+          <summary className="section-heading">
+            <div>
+              <h2>Markdown preview</h2>
+              <p>Ready to append</p>
+            </div>
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <pre className="preview"><code>{completePreview || 'Nothing to preview yet.'}</code></pre>
+        </details>
+      </div>
+
+      <footer className="panel-footer">
+        {sendState && <p className={`status ${sendState.kind}`} role="status">{sendState.message}</p>}
+        <div className="footer-actions">
+          <button className="cancel-button" type="button" onClick={handleCancel}>
+            <RotateCcw size={15} /> Cancel
+          </button>
+          <button className="send-button" type="button" disabled={isSending} onClick={() => void handleSend()}>
+            <Send size={15} /> {isSending ? 'Sending…' : 'Send clip'}
+          </button>
         </div>
-        <p className="selected-note">
-          {destinationPath ? `Selected note: ${destinationPath}` : 'No note selected'}
-        </p>
-        {vaultError && <p className="status error" role="alert">{vaultError}</p>}
-        <VaultFilePicker
-          isOpen={isVaultPickerOpen}
-          vaultHandle={vaultHandle}
-          directory={vaultBrowsePath}
-          createRequest={pickerCreateRequest}
-          onDirectoryChange={setVaultBrowsePath}
-          selectedPath={destinationPath}
-          onSelect={handleSelectNote}
-          onClose={() => setIsVaultPickerOpen(false)}
-        />
-      </section>
-      <label className="source-toggle">
-        <input
-          type="checkbox"
-          checked={includeSource}
-          onChange={(event) => setIncludeSource(event.target.checked)}
-        />
-        Include source line
-      </label>
-      <section aria-labelledby="preview-heading">
-        <h2 id="preview-heading">Markdown preview</h2>
-        <pre className="preview"><code>{completePreview || 'Nothing to preview yet.'}</code></pre>
-      </section>
-      <button className="send-button" type="button" disabled={isSending} onClick={() => void handleSend()}>
-        {isSending ? 'Sending…' : 'Send to Obsidian'}
-      </button>
-      {sendState && <p className={`status ${sendState.kind}`} role="status">{sendState.message}</p>}
-      {capture && <p className="source">From {capture.title || capture.url}</p>}
+      </footer>
     </main>
   );
 }
