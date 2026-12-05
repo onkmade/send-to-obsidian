@@ -1,39 +1,41 @@
 import { useEffect, useState } from 'react';
-import { listVaultDirectory, ObsidianRequestError } from '../../../utils/obsidian';
+import { listVaultEntries, VaultAccessError, type VaultEntry } from '../../../utils/vault';
 
 interface VaultFilePickerProps {
   isOpen: boolean;
-  baseUrl: string;
-  apiKey: string;
+  vaultHandle: FileSystemDirectoryHandle | null;
   onSelect: (path: string) => void;
   onClose: () => void;
 }
 
 export default function VaultFilePicker({
   isOpen,
-  baseUrl,
-  apiKey,
+  vaultHandle,
   onSelect,
   onClose,
 }: VaultFilePickerProps) {
   const [directory, setDirectory] = useState('');
-  const [entries, setEntries] = useState<string[]>([]);
+  const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) setDirectory('');
+  }, [isOpen, vaultHandle]);
+
+  useEffect(() => {
+    if (!isOpen || !vaultHandle) return;
     let active = true;
 
     setIsLoading(true);
     setError('');
-    void listVaultDirectory({ baseUrl, apiKey, path: directory })
+    void listVaultEntries(vaultHandle, directory)
       .then(setEntries)
       .catch((cause: unknown) => {
         if (!active) return;
-        setError(cause instanceof ObsidianRequestError
+        setError(cause instanceof VaultAccessError
           ? cause.message
-          : 'Could not load this vault folder. Check the API settings and try again.');
+          : 'Could not read this folder. Reconnect the vault or choose it again.');
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -42,9 +44,9 @@ export default function VaultFilePicker({
     return () => {
       active = false;
     };
-  }, [isOpen, directory, baseUrl, apiKey]);
+  }, [isOpen, directory, vaultHandle]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !vaultHandle) return null;
 
   const breadcrumbs = directory.split('/').filter(Boolean);
 
@@ -76,23 +78,23 @@ export default function VaultFilePicker({
               <span aria-hidden="true">↰</span> Parent folder
             </button>
           )}
-          {entries.filter((entry) => entry.endsWith('/') || entry.toLowerCase().endsWith('.md')).map((entry) => {
-            const path = `${directory}${entry}`;
-            const isDirectory = entry.endsWith('/');
+          {entries.map((entry) => {
+            const path = `${directory}${entry.name}`;
+            const isDirectory = entry.kind === 'directory';
             return (
               <button
                 className="vault-entry"
                 key={path}
                 type="button"
-                onClick={() => isDirectory ? setDirectory(path) : onSelect(path)}
+                onClick={() => isDirectory ? setDirectory(`${path}/`) : onSelect(path)}
               >
                 <span aria-hidden="true">{isDirectory ? '▸' : '▤'}</span>
-                {isDirectory ? entry.slice(0, -1) : entry}
+                {entry.name}
               </button>
             );
           })}
-          {entries.filter((entry) => entry.endsWith('/') || entry.toLowerCase().endsWith('.md')).length === 0 && (
-            <p className="picker-message">No Markdown notes in this folder.</p>
+          {entries.length === 0 && (
+            <p className="picker-message">No folders or Markdown notes here.</p>
           )}
         </div>
       )}

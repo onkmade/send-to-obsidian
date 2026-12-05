@@ -4,7 +4,7 @@
     "strict": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "types": ["chrome", "vitest/globals"]
+    "types": ["chrome", "vitest/globals", "wicg-file-system-access"]
   },
   "include": [".wxt/types/**/*.d.ts", "**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", ".output"]

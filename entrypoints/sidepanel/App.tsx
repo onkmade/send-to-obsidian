@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { formatMarkdown, type CalloutType, type ClipFormat, type HeadingLevel } from '../../utils/formatter';
-import { appendToNote, ObsidianRequestError } from '../../utils/obsidian';
-import { extensionSettings, lastUsedChoices, type DestinationKind, type ExtensionSettings, type LastUsedChoices } from '../../utils/storage';
+import {
+  appendToVaultNote,
+  chooseVaultDirectory,
+  getSavedVaultHandle,
+  hasVaultWritePermission,
+  requestVaultWritePermission,
+  saveVaultHandle,
+  VaultAccessError,
+} from '../../utils/vault';
+import { lastUsedChoices } from '../../utils/storage';
 import VaultFilePicker from './components/VaultFilePicker';
 
 interface CapturedSelection {
@@ -13,25 +21,19 @@ interface CapturedSelection {
 export default function App() {
   const [capture, setCapture] = useState<CapturedSelection | null>(null);
   const [text, setText] = useState('');
-  const [choices, setChoices] = useState<LastUsedChoices>({
-    destination: 'inbox',
-    customPath: '',
-    format: 'note',
-  });
+  const [format, setFormat] = useState<ClipFormat>('note');
+  const [destinationPath, setDestinationPath] = useState('');
   const [headingLevel, setHeadingLevel] = useState<HeadingLevel>(2);
   const [calloutType, setCalloutType] = useState<CalloutType>('note');
-  const [settings, setSettings] = useState<ExtensionSettings>({
-    apiKey: '',
-    baseUrl: 'http://127.0.0.1:27123',
-    inboxNotePath: 'Inbox.md',
-    dailyNotePattern: 'Daily/YYYY-MM-DD.md',
-  });
+  const [vaultHandle, setVaultHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [hasWriteAccess, setHasWriteAccess] = useState(false);
   const [isVaultPickerOpen, setIsVaultPickerOpen] = useState(false);
+  const [vaultError, setVaultError] = useState('');
   const [includeSource, setIncludeSource] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [sendState, setSendState] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
-  const preview = formatMarkdown(text, choices.format, { headingLevel, calloutType });
+  const preview = formatMarkdown(text, format, { headingLevel, calloutType });
   const completePreview = `${preview}${includeSource ? getSourceLine() : ''}`;
 
   useEffect(() => {
@@ -53,28 +55,35 @@ export default function App() {
   }, [capture]);
 
   useEffect(() => {
-    void lastUsedChoices.getValue().then(setChoices);
+    void lastUsedChoices.getValue().then((saved) => {
+      setFormat(saved.format);
+      setDestinationPath(saved.destinationPath ?? '');
+    });
   }, []);
 
   useEffect(() => {
-    void extensionSettings.getValue().then(setSettings);
+    let active = true;
+    void getSavedVaultHandle()
+      .then(async (handle) => {
+        if (!active || !handle) return;
+        setVaultHandle(handle);
+        setHasWriteAccess(await hasVaultWritePermission(handle));
+      })
+      .catch(() => {
+        if (active) setVaultError('Could not restore the saved vault. Choose it again.');
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function updateChoices(patch: Partial<LastUsedChoices>) {
-    const updated = { ...choices, ...patch };
-    setChoices(updated);
-    void lastUsedChoices.setValue(updated);
+  function rememberChoices(nextFormat: ClipFormat, nextPath: string) {
+    void lastUsedChoices.setValue({ format: nextFormat, destinationPath: nextPath });
   }
 
-  function getDestinationPath(settings: ExtensionSettings): string {
-    if (choices.destination === 'inbox') return settings.inboxNotePath;
-    if (choices.destination === 'custom') return choices.customPath;
-
-    const now = new Date();
-    return settings.dailyNotePattern
-      .replaceAll('YYYY', String(now.getFullYear()))
-      .replaceAll('MM', String(now.getMonth() + 1).padStart(2, '0'))
-      .replaceAll('DD', String(now.getDate()).padStart(2, '0'));
+  function updateFormat(nextFormat: ClipFormat) {
+    setFormat(nextFormat);
+    rememberChoices(nextFormat, destinationPath);
   }
 
   function getSourceLine(): string {
@@ -98,31 +107,69 @@ export default function App() {
     { id: 'code', label: 'Code block' },
   ];
 
+  async function handleChooseVault() {
+    setVaultError('');
+    try {
+      const handle = await chooseVaultDirectory();
+      await saveVaultHandle(handle);
+      const permitted = await hasVaultWritePermission(handle);
+      setVaultHandle(handle);
+      setHasWriteAccess(permitted);
+      setDestinationPath('');
+      rememberChoices(format, '');
+      setIsVaultPickerOpen(permitted);
+      if (!permitted) setVaultError('Allow read and write access to browse and append to this vault.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setVaultError(error instanceof Error ? error.message : 'Could not open the vault folder picker.');
+    }
+  }
+
+  async function handleReconnectVault() {
+    if (!vaultHandle) return;
+    setVaultError('');
+    try {
+      const permitted = await requestVaultWritePermission(vaultHandle);
+      setHasWriteAccess(permitted);
+      if (permitted) setIsVaultPickerOpen(true);
+      else setVaultError('Vault access was not granted. Choose the vault folder again to continue.');
+    } catch (error) {
+      setVaultError(error instanceof Error ? error.message : 'Could not restore vault access.');
+    }
+  }
+
+  function handleSelectNote(path: string) {
+    setDestinationPath(path);
+    rememberChoices(format, path);
+    setIsVaultPickerOpen(false);
+  }
+
   async function handleSend() {
     setSendState(null);
     setIsSending(true);
     try {
-      const settings = await extensionSettings.getValue();
-      if (!settings.apiKey.trim()) {
-        setSendState({ kind: 'error', message: 'Add your Local REST API key in the extension options first.' });
+      if (!vaultHandle || !hasWriteAccess) {
+        setSendState({ kind: 'error', message: 'Choose or reconnect your Obsidian vault first.' });
+        return;
+      }
+      if (!destinationPath) {
+        setSendState({ kind: 'error', message: 'Browse the vault and select a Markdown note first.' });
         return;
       }
       if (!preview) {
         setSendState({ kind: 'error', message: 'Add some text before sending.' });
         return;
       }
-      const path = getDestinationPath(settings);
-      await appendToNote({
-        baseUrl: settings.baseUrl,
-        apiKey: settings.apiKey,
-        path,
-        markdown: `\n\n${completePreview}\n`,
-      });
-      setSendState({ kind: 'success', message: `Sent to ${path}.` });
+      await appendToVaultNote(vaultHandle, destinationPath, `\n\n${completePreview}\n`);
+      setSendState({ kind: 'success', message: `Appended to ${destinationPath}.` });
     } catch (error) {
       setSendState({
         kind: 'error',
-        message: error instanceof ObsidianRequestError ? error.message : 'Could not save this clip. Check your settings and try again.',
+        message: error instanceof VaultAccessError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Could not append this clip to the selected note.',
       });
     } finally {
       setIsSending(false);
@@ -141,14 +188,14 @@ export default function App() {
             <button
               key={item.id}
               type="button"
-              aria-pressed={choices.format === item.id}
-              onClick={() => updateChoices({ format: item.id })}
+              aria-pressed={format === item.id}
+              onClick={() => updateFormat(item.id)}
             >
               {item.label}
             </button>
           ))}
         </div>
-        {choices.format === 'heading' && (
+        {format === 'heading' && (
           <label className="inline-control">
             Heading level
             <select
@@ -159,7 +206,7 @@ export default function App() {
             </select>
           </label>
         )}
-        {choices.format === 'callout' && (
+        {format === 'callout' && (
           <label className="inline-control">
             Callout type
             <select
@@ -175,42 +222,38 @@ export default function App() {
       </section>
       <section aria-labelledby="destination-heading">
         <h2 id="destination-heading">Destination</h2>
-        <label className="destination-control">
-          Note
-          <select
-            value={choices.destination}
-            onChange={(event) => updateChoices({ destination: event.target.value as DestinationKind })}
-          >
-            <option value="daily">Daily note</option>
-            <option value="inbox">Inbox note</option>
-            <option value="custom">Browse vault</option>
-          </select>
-        </label>
-        {choices.destination === 'custom' && (
-          <div className="destination-control">
-            <p className="selected-note">{choices.customPath || 'No note selected'}</p>
-            <button
-              className="browse-button"
-              type="button"
-              onClick={() => {
-                updateChoices({ destination: 'custom' });
-                setIsVaultPickerOpen(true);
-              }}
-            >
-              Browse vault
+        <p className="vault-name">
+          {vaultHandle ? `Vault: ${vaultHandle.name}` : 'Choose your Obsidian vault folder to get started.'}
+        </p>
+        <div className="vault-actions">
+          {!vaultHandle && (
+            <button className="browse-button" type="button" onClick={() => void handleChooseVault()}>
+              Choose vault
             </button>
-            <VaultFilePicker
-              isOpen={isVaultPickerOpen}
-              baseUrl={settings.baseUrl}
-              apiKey={settings.apiKey}
-              onSelect={(path) => {
-                updateChoices({ customPath: path });
-                setIsVaultPickerOpen(false);
-              }}
-              onClose={() => setIsVaultPickerOpen(false)}
-            />
-          </div>
-        )}
+          )}
+          {vaultHandle && (
+            <>
+              <button
+                className="browse-button"
+                type="button"
+                onClick={() => hasWriteAccess ? setIsVaultPickerOpen(true) : void handleReconnectVault()}
+              >
+                {hasWriteAccess ? 'Browse vault' : 'Reconnect vault'}
+              </button>
+              <button type="button" onClick={() => void handleChooseVault()}>Change vault</button>
+            </>
+          )}
+        </div>
+        <p className="selected-note">
+          {destinationPath ? `Selected note: ${destinationPath}` : 'No note selected'}
+        </p>
+        {vaultError && <p className="status error" role="alert">{vaultError}</p>}
+        <VaultFilePicker
+          isOpen={isVaultPickerOpen}
+          vaultHandle={vaultHandle}
+          onSelect={handleSelectNote}
+          onClose={() => setIsVaultPickerOpen(false)}
+        />
       </section>
       <label className="source-toggle">
         <input

@@ -93,10 +93,16 @@ button[aria-pressed='true'] {
   margin-top: 8px;
 }
 
-.destination-control {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
+.vault-name {
+  margin: 0;
+  color: #686863;
+  overflow-wrap: anywhere;
+}
+
+.vault-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .selected-note {
@@ -244,6 +250,10 @@ button[aria-pressed='true'] {
   }
 
   .selected-note {
+    color: #b2b2aa;
+  }
+
+  .vault-name {
     color: #b2b2aa;
   }
 
