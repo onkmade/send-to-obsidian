@@ -1,0 +1,181 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  color: #242424;
+  background: #f7f7f5;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 12px;
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+h2 {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  padding: 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #c9c9c4;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.format-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button,
+select,
+input {
+  min-height: 34px;
+  padding: 6px 9px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #c9c9c4;
+  border-radius: 4px;
+  font: inherit;
+}
+
+button[aria-pressed='true'] {
+  color: #fff;
+  background: #315d50;
+  border-color: #315d50;
+}
+
+.send-button {
+  min-height: 40px;
+  color: #fff;
+  background: #315d50;
+  border-color: #315d50;
+  font-weight: 600;
+}
+
+.status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.status.success {
+  color: #26724e;
+}
+
+.status.error {
+  color: #b13d34;
+}
+
+.inline-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.destination-control {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.source-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-toggle input {
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: #315d50;
+}
+
+.send-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.preview {
+  min-height: 64px;
+  margin: 0;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #eeeee9;
+  border: 1px solid #d5d5ce;
+  border-radius: 4px;
+}
+
+.source {
+  margin: 0;
+  color: #686863;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    color: #ecece8;
+    background: #20211f;
+  }
+
+  textarea {
+    border-color: #555650;
+  }
+
+  button,
+  select,
+  input {
+    border-color: #555650;
+  }
+
+  button[aria-pressed='true'] {
+    color: #101a16;
+    background: #9dc9b7;
+    border-color: #9dc9b7;
+  }
+
+  .send-button {
+    color: #101a16;
+    background: #9dc9b7;
+    border-color: #9dc9b7;
+  }
+
+  .status.success {
+    color: #8bd1a9;
+  }
+
+  .status.error {
+    color: #ff9a8f;
+  }
+
+  .preview {
+    background: #2a2b28;
+    border-color: #555650;
+  }
+
+  .source {
+    color: #b2b2aa;
+  }
+}
